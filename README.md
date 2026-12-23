@@ -39,3 +39,55 @@
     py -3 check.py --x 0
 
 Последняя команда напечатает ожидаемую ошибку и вернёт код завершения **1**.
+
+# Random Quote
+
+При обращении к `GET /` PostgreSQL перемешивает строки и возвращает одну цитату с автором. Случайная цитата может повториться. При первом запуске PostgreSQL выполняет init.sql на пустом томе. Изменения этого файла не применяются к уже созданной базе автоматически.
+
+## Запуск в Docker
+
+Для локального запуска нужен Docker с Compose v2 в Ubuntu. Если используете Docker Desktop, запустите его и включите интеграцию с вашим дистрибутивом в Settings → Resources → WSL Integration. Для публикации на GitHub Docker на компьютере не требуется.
+
+~~~bash
+docker info
+docker compose version
+~~~
+
+Создайте настройки при первом запуске. Существующий .env сохранится.
+
+~~~bash
+if [ ! -e .env ]; then
+    password=$(openssl rand -hex 24) && sed "s/^PGPASSWORD=.*/PGPASSWORD=$password/" .env.example > .env
+    unset password
+fi
+~~~
+
+Запустите оба контейнера.
+
+~~~bash
+docker compose config --quiet
+docker compose up --build -d --wait
+~~~
+
+[Открыть сервис](http://localhost:8001/) · [Swagger UI](http://localhost:8001/docs)
+
+## Проверка
+
+~~~bash
+curl -fsS http://localhost:8001/; echo
+curl -fsS http://localhost:8001/health; echo
+~~~
+
+GET /health проверяет наличие данных в таблице quotes и возвращает HTTP 503 при недоступности хранилища. Docker обращается к этому адресу внутри контейнера по порту 8000. Снаружи порт задаёт APP_PORT. При его изменении замените порт и в примерах.
+
+## Остановка и данные
+
+~~~bash
+docker compose down
+~~~
+
+Данные остаются в именованном томе. Для повторного запуска используйте docker compose up -d --wait. Сохраните свой .env, поскольку пароль базы устанавливается при создании тома.
+
+## Как работает CI
+
+После push или открытия Pull Request GitHub Actions проверяет Compose, собирает образ, запускает контейнеры и ждёт успешного healthcheck. Скрипт smoke_test.py проверяет HTTP-ответы. В конце CI удаляет свои тестовые контейнеры и том. Локальные данные при этом сохраняются.
